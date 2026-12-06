@@ -21,6 +21,9 @@ const references =
 function skillReferences(text: string, commands: SlashCommandInfo[]) {
   const skills = new Map(commands.filter(command => command.source === "skill").map(command => [command.name.slice(6), command]));
   const selected = new Map<string, SlashCommandInfo>();
+  let leading: string | undefined;
+  let unreferenced = "";
+  let end = 0;
   const replaced = text.replace(references, (match, ...args) => {
     const groups = args.at(-1) as { name?: string };
     const offset = args.at(-3) as number;
@@ -30,9 +33,13 @@ function skillReferences(text: string, commands: SlashCommandInfo[]) {
     // Leading prompt commands keep their native meaning when a skill shares the name.
     if (offset === 0 && commands.some(command => command.source !== "skill" && match === `/${command.name}`)) return match;
     selected.set(groups.name, skill);
+    unreferenced += text.slice(end, offset);
+    end = offset + match.length;
+    if (offset === 0) leading = `skill:${groups.name}`;
     return `skill:${groups.name}`;
   });
-  return { text: replaced, skills: selected };
+  unreferenced += text.slice(end);
+  return { text: replaced, skills: selected, leading, onlyReferences: unreferenced.trim() === "" };
 }
 
 const skillPrefix = /(?<![\w./\\:@])\/(?:skill:)?[a-z0-9-]*$/;
@@ -120,6 +127,9 @@ export default function inlineSkills(pi: ExtensionAPI): void {
       blocks.push({ name, location: path, content: `References are relative to ${dirname(path)}.\n\n${stripFrontmatter(content).trim()}` });
     }
     // Messages sent here land before the prompt: appended now when idle, queued ahead of it while streaming.
+    // A prompt of only references has no request left, so Pi expands the last skill natively as the prompt.
+    // Pi skips native expansion for some extension input, so that input keeps the reference names.
+    const native = expanded.onlyReferences && event.source !== "extension" ? blocks.pop() : undefined;
     for (const block of blocks) {
       pi.sendMessage(
         {
@@ -131,6 +141,9 @@ export default function inlineSkills(pi: ExtensionAPI): void {
         event.streamingBehavior ? { deliverAs: event.streamingBehavior } : undefined,
       );
     }
-    return { action: "transform", text: expanded.text, images: event.images };
+    if (native) return { action: "transform", text: `/skill:${native.name}`, images: event.images };
+    // Like native `/skill:name args`, a leading reference leaves only the request as the prompt.
+    const text = expanded.leading && !expanded.onlyReferences ? expanded.text.slice(expanded.leading.length).trimStart() : expanded.text;
+    return { action: "transform", text, images: event.images };
   });
 }
