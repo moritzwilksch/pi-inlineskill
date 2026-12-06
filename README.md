@@ -10,6 +10,8 @@ Type `/` at the start of a line or after whitespace to open completion. Use the 
 
 Before submission, the extension replaces the references with `skill:a` and `skill:b` and sends each skill's full instructions to the model as a message just before the prompt. The transcript shows each one collapsed as `[skill] name`, like native `/skill:` commands; expand it to read the instructions. Each skill appears once, in first-use order, without YAML frontmatter. Supporting files remain available relative to the skill directory.
 
+A reference at the start of the prompt works like a native `/skill:name args` command: the prompt keeps only the request after it. When a prompt has only references, Pi expands the last skill natively as the prompt, so the transcript shows no extra message with the leftover skill names.
+
 ## Install
 
 ```sh

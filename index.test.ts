@@ -111,16 +111,41 @@ test("embeds complete native skill blocks once, in first-use order", async t => 
 });
 
 for (const syntax of ["/a", "/skill:a"]) {
-  test(`expands leading ${syntax} and keeps the request`, async t => {
+  test(`expands leading ${syntax} and keeps only the request as the prompt`, async t => {
     const f = await fixture(t);
     assert.deepEqual(await f.submit(`${syntax} do the work`), {
       action: "transform",
-      text: `skill:a do the work`,
+      text: `do the work`,
       images: undefined,
     });
     assert.deepEqual(f.skills(), [f.block("a")]);
   });
 }
+
+for (const streamingBehavior of [undefined, "steer", "followUp"] as const) {
+  test(`hands the last skill of a reference-only prompt to native expansion when streaming is ${streamingBehavior}`, async t => {
+    const f = await fixture(t);
+    assert.deepEqual(await f.submit("/a /skill:b", "interactive", undefined, streamingBehavior), {
+      action: "transform",
+      text: "/skill:b",
+      images: undefined,
+    });
+    assert.deepEqual(f.sent, [{ content: f.block("a"), options: streamingBehavior ? { deliverAs: streamingBehavior } : undefined }]);
+  });
+}
+
+test("keeps images with a natively expanded reference-only prompt", async t => {
+  const f = await fixture(t);
+  const images: NonNullable<InputEvent["images"]> = [{ type: "image", data: "aGVsbG8=", mimeType: "image/png" }];
+  assert.deepEqual(await f.submit("/a", "interactive", images), { action: "transform", text: "/skill:a", images });
+  assert.deepEqual(f.sent, []);
+});
+
+test("keeps reference names as the prompt for reference-only extension input, which Pi may not expand", async t => {
+  const f = await fixture(t);
+  assert.deepEqual(await f.submit("/a", "extension"), { action: "transform", text: "skill:a", images: undefined });
+  assert.deepEqual(f.skills(), [f.block("a")]);
+});
 
 for (const text of [
   "No references; /unknown /a-long /skill:unknown.",
@@ -188,11 +213,11 @@ test("preserves a leading prompt command that shares a skill name", async t => {
 
 test("reads current skill content on every submission", async t => {
   const f = await fixture(t);
-  await f.submit("/a");
+  await f.submit("Use /a");
   await writeFile(join(f.root, "a", "SKILL.md"), "Updated instructions.");
-  assert.deepEqual(await f.submit("/a"), {
+  assert.deepEqual(await f.submit("Use /a"), {
     action: "transform",
-    text: `skill:a`,
+    text: `Use skill:a`,
     images: undefined,
   });
   assert.deepEqual(f.skills().slice(1), [
