@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.1.5](https://github.com/moritzwilksch/pi-inlineskill/compare/v0.1.4...v0.1.5) - 2026-12-06
+
+### Bug fixes
+
+- Drop leftover skill names from the prompt ([#13](https://github.com/moritzwilksch/pi-inlineskill/pull/13))
+
+### Other
+
+- _(deps)_ Bump the gh-actions group with 3 updates ([#11](https://github.com/moritzwilksch/pi-inlineskill/pull/11))
+- _(deps)_ Bump the npm group with 3 updates ([#12](https://github.com/moritzwilksch/pi-inlineskill/pull/12))
+
 ## [0.1.4](https://github.com/moritzwilksch/pi-inlineskill/compare/v0.1.3...v0.1.4) - 2026-11-06
 
 ### Bug fixes
